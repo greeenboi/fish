@@ -16,7 +16,7 @@ class ControlWindow < Gosu::Window
 
   def initialize
     super(WIDTH, HEIGHT, false)
-    self.caption = "Window 2 — Fish Controls & Telemetry"
+    self.caption = "Controls & Telemetry"
     @font = Gosu::Font.new(15, name: Gosu.default_font_name)
     @ipc  = IpcNode.new(Settings::CONTROL_STATE_PORT, Settings::TANK_CMD_PORT)
 
