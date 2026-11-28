@@ -47,7 +47,7 @@ class AsciiRenderer
     c_frame = Gosu::Color.argb(0xff_57cc99)
     c_text  = Gosu::Color.argb(0xff_dceefb)
 
-    inner_w = [cols - 2, 40].max
+    inner_w = [((cols - 2) * 3).to_i, 120].max
     top_bar = "+" + ("=" * inner_w) + "+"
     status  = sprintf(
       " AQUARIUM VIEW (%dx%d) | Temperament: %-7s | Mood: %-38s ",
@@ -66,7 +66,7 @@ class AsciiRenderer
     c_sand    = Gosu::Color.argb(0xff_d4a373)
     c_pebble  = Gosu::Color.argb(0xff_b08968)
 
-    inner_w = [cols - 2, 40].max
+    inner_w = [((cols - 2) * 3).to_i, 120].max
     right_x = 16 + (inner_w + 1) * @cell_w
 
     # Animated water surface
