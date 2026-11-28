@@ -23,9 +23,9 @@ module Settings
 
   # Learning & Persistence
   MEMORY_FILE       = "fish_memory.json"
-  LEARNING_ALPHA    = 0.22
+  LEARNING_ALPHA    = 0.25
   DISCOUNT_GAMMA    = 0.86
-  EXPLORE_EPSILON   = 0.10
+  EXPLORE_EPSILON   = 0.20
   FOOD_HABIT_WEIGHT = 0.20
 
   # Revised Biology & Bond Rates
@@ -34,5 +34,5 @@ module Settings
   SWIM_FATIGUE_RATE = 0.022  # energy drain at max speed
   CAVE_REST_RATE    = 0.110  # energy recovery inside the cave
   LEAF_REST_RATE    = 0.045  # energy recovery near sea leaves
-  DECISION_INTERVAL = 0.40
+  DECISION_INTERVAL = 0.50
 end
