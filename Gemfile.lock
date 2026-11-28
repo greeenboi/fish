@@ -14,6 +14,7 @@ GEM
     ffi (1.17.4-x86_64-linux-musl)
     gosu (1.5.0)
       ffi (~> 1.12)
+    json (3.2.0)
 
 PLATFORMS
   aarch64-linux-gnu
@@ -30,6 +31,7 @@ PLATFORMS
 
 DEPENDENCIES
   gosu (~> 1.5)
+  json (~> 3.2)
 
 CHECKSUMS
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
@@ -44,6 +46,7 @@ CHECKSUMS
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
   ffi (1.17.4-x86_64-linux-musl) sha256=3fdf9888483de005f8ef8d1cf2d3b20d86626af206cbf780f6a6a12439a9c49e
   gosu (1.5.0) sha256=17df6b57d50d47f3253cc8d91cf9b1dc2ffa7864bc50b6a1f5f2feea6d74c710
+  json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
 
 BUNDLED WITH
   4.0.20
