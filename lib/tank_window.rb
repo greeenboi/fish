@@ -11,14 +11,14 @@ class TankWindow < Gosu::Window
   def initialize
     w, h = Settings.detect_tank_dimensions
     super(w, h, false)
-    self.caption = "Window 1 — ASCII Fish Tank Habitat"
+    self.caption = "Fish Tank"
 
     @renderer   = AsciiRenderer.new
     @world      = TankWorld.new(w, h)
     @learner    = HabitLearner.new(w, h)
     @fish       = Fish.new(@world, @learner)
     @ipc        = IpcNode.new(Settings::TANK_CMD_PORT, Settings::CONTROL_STATE_PORT)
-    @show_habit = true
+    @show_habit = false
 
     @prev_mouse_x   = mouse_x
     @prev_mouse_y   = mouse_y
