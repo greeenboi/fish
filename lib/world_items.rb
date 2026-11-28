@@ -29,12 +29,12 @@ class TankWorld
       PropItem.new(kind: :leaf, x: width * 0.16, y: floor_y,       radius: 62.0),
       PropItem.new(kind: :leaf, x: width * 0.28, y: floor_y + 4.0, radius: 58.0),
       PropItem.new(kind: :leaf, x: width * 0.52, y: floor_y,       radius: 56.0),
-      PropItem.new(kind: :cave, x: width * 0.75, y: floor_y + 6.0, radius: 78.0),
+      PropItem.new(kind: :cave, x: width * 0.70, y: floor_y + 4.0, radius: 78.0),
       PropItem.new(kind: :leaf, x: width * 0.82, y: floor_y,       radius: 56.0),
       PropItem.new(kind: :leaf, x: width * 0.93, y: floor_y + 3.0, radius: 56.0)
     ].freeze
 
-    @bubble_timer = 0.1
+    @bubble_timer = 0.0
   end
 
   def clamp_to_tank(x, y)
