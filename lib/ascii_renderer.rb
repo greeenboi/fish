@@ -5,8 +5,12 @@ require_relative "../config/settings"
 class AsciiRenderer
   attr_reader :cell_w, :cell_h
 
+  # Common monospace fonts across macOS, Windows, and Linux
+  MONO_FONTS = ["Menlo", "Monaco", "Consolas", "Courier New", "DejaVu Sans Mono", "Liberation Mono"].freeze
+
   def initialize(font_size = Settings::FONT_SIZE)
-    @font   = Gosu::Font.new(font_size, name: Gosu.default_font_name)
+    font_name = MONO_FONTS.first || Gosu.default_font_name
+    @font   = Gosu::Font.new(font_size, name: font_name)
     @cell_w = [@font.text_width("M").to_f, 9.0].max
     @cell_h = font_size.to_f
   end
@@ -16,7 +20,7 @@ class AsciiRenderer
 
     draw_top_banner(world, fish, learner, cols)
     draw_tank_frame(world, now_sec, cols)
-    draw_props(world.props, now_sec)
+    draw_props(world, world.props, now_sec)
     draw_habit_marker(learner) if show_habit
     draw_ripples(world.ripples)
     draw_foods(world.foods)
@@ -31,6 +35,7 @@ class AsciiRenderer
     @font.draw_text(str, x.round, y.round, z, 1.0, 1.0, color)
   end
 
+  # Standard multi-line sprite centered at (cx, cy)
   def sprite(lines, cx, cy, color = Gosu::Color::WHITE, z = 2)
     max_len = lines.map(&:length).max || 0
     total_w = max_len * @cell_w
@@ -43,42 +48,73 @@ class AsciiRenderer
     end
   end
 
-  def draw_top_banner(world, fish, learner, cols)
+  # Strict column-locked ASCII renderer: draws each non-space glyph in its exact
+  # (col * @cell_w) slot so multi-line ASCII structures (like castles/kelp) never skew
+  def grid_sprite(lines, cx, bottom_y, color = Gosu::Color::WHITE, z = 2)
+    max_len = lines.map(&:length).max || 0
+    total_w = max_len * @cell_w
+    total_h = lines.length * @cell_h
+    start_x = cx - (total_w / 2.0)
+    start_y = bottom_y - total_h
+
+    lines.each_with_index do |line, row_idx|
+      y = start_y + row_idx * @cell_h
+      line.chars.each_with_index do |ch, col_idx|
+        next if ch == " "
+        x = start_x + col_idx * @cell_w
+        @font.draw_text(ch, x.round, y.round, z, 1.0, 1.0, color)
+      end
+    end
+  end
+
+  def FitCharsToWidth(pattern, target_px)
+    str = pattern * ((target_px / [@font.text_width(pattern), 1].max).to_i + 2)
+    str = str[0...-1] while str.length > 1 && @font.text_width(str) > target_px
+    str
+  end
+
+  def draw_top_banner(world, fish, learner, _cols)
     c_frame = Gosu::Color.argb(0xff_57cc99)
     c_text  = Gosu::Color.argb(0xff_dceefb)
 
-    inner_w = [((cols - 2) * 3).to_i, 120].max
-    top_bar = "+" + ("=" * inner_w) + "+"
-    status  = sprintf(
-      " AQUARIUM VIEW (%dx%d) | Temperament: %-7s | Mood: %-38s ",
+    target_inner_px = world.width - 48
+    eq_fill = FitCharsToWidth("=", target_inner_px)
+    right_x = 16 + @font.text_width("+" + eq_fill)
+
+    text("+" + eq_fill, 16,      10, c_frame, 5)
+    text("+",           right_x, 10, c_frame, 5)
+
+    status = sprintf(
+      "| AQUARIUM VIEW (%dx%d) | Temperament: %-7s | Mood: %s",
       world.width, world.height, learner.temperament.to_s.upcase, fish.status_note
     )
-    padded = "|" + status.ljust(inner_w)[0, inner_w] + "|"
-
-    text(top_bar, 16, 10, c_frame, 5)
-    text(padded,  16, 28, c_text,  5)
+    text(status, 16,      28, c_text,  5)
+    text("|",    right_x, 28, c_frame, 5)
   end
 
-  def draw_tank_frame(world, now_sec, cols)
+  def draw_tank_frame(world, now_sec, _cols)
     c_water   = Gosu::Color.argb(0xff_38a3a5)
     c_shimmer = Gosu::Color.argb(0x66_80ffdb)
     c_frame   = Gosu::Color.argb(0xff_57cc99)
     c_sand    = Gosu::Color.argb(0xff_d4a373)
     c_pebble  = Gosu::Color.argb(0xff_b08968)
 
-    inner_w = [((cols - 2) * 3).to_i, 120].max
-    right_x = 16 + (inner_w + 1) * @cell_w
+    # Exact pixel width between the left wall (x = 16) and right margin
+    target_inner_px = world.width - 48
+    bottom_fill     = FitCharsToWidth("=", target_inner_px)
+    right_x         = 16 + @font.text_width("+" + bottom_fill)
 
-    # Animated water surface
+    # Animated water surface fitted to exact pixel width
     phase     = (now_sec * 3).to_i % 2
     wave_unit = phase.zero? ? "~^~_" : "_~^~"
-    surface   = "|" + (wave_unit * ((inner_w / 4) + 2))[0, inner_w] + "|"
-    shimmer   = "|" + (("  .  `   .   '  ") * ((inner_w / 16) + 2))[0, inner_w] + "|"
-    text(surface, 16, 52, c_water,   1)
-    text(shimmer, 16, 68, c_shimmer, 1)
+    surface   = FitCharsToWidth(wave_unit, target_inner_px)
+    shimmer   = FitCharsToWidth("  .  `   .   '  ", target_inner_px)
 
-    # Glass walls with subtle depth ticks
-    top_y = 68
+    text("|" + surface, 16, 52, c_water,   1)
+    text("|" + shimmer, 16, 68, c_shimmer, 1)
+
+    # Left and right glass walls locked to 16 and right_x
+    top_y = 52
     bot_y = world.height - 64
     (top_y..bot_y).step(@cell_h.to_i) do |y|
       tick = ((y - top_y) / @cell_h.to_i) % 5 == 0 ? "+" : "|"
@@ -86,20 +122,25 @@ class AsciiRenderer
       text(tick, right_x, y, c_frame, 1)
     end
 
-    # Multi-layered substrate bed
-    sand_top = "|" + ("._~.,.~_." * ((inner_w / 9) + 2))[0, inner_w] + "|"
-    pebbles  = "|" + ("o.O.o..o.O.o..*" * ((inner_w / 15) + 2))[0, inner_w] + "|"
-    bottom   = "+" + ("=" * inner_w) + "+"
+    # Multi-layered substrate bed fitted to the exact same pixel width
+    sand_top = FitCharsToWidth("._~.,.~_.",       target_inner_px)
+    pebbles  = FitCharsToWidth("o.O.o..o.O.o..*", target_inner_px)
 
-    text(sand_top, 16, bot_y + 4,  c_sand,   2)
-    text(pebbles,  16, bot_y + 20, c_pebble, 2)
-    text(bottom,   16, bot_y + 36, c_frame,  2)
+    text("|" + sand_top,   16,      bot_y + 4,  c_sand,   2)
+    text("|",              right_x, bot_y + 4,  c_frame,  2)
+    text("|" + pebbles,    16,      bot_y + 20, c_pebble, 2)
+    text("|",              right_x, bot_y + 20, c_frame,  2)
+    text("+" + bottom_fill, 16,     bot_y + 36, c_frame,  2)
+    text("+",              right_x, bot_y + 36, c_frame,  2)
   end
 
-  def draw_props(props, now_sec)
+  def draw_props(world, props, now_sec)
     c_leaf_bright = Gosu::Color.argb(0xff_52b788)
     c_leaf_deep   = Gosu::Color.argb(0xff_40916c)
-    c_cave        = Gosu::Color.argb(0xff_adb5bd)
+    c_castle      = Gosu::Color.argb(0xff_ced4da)
+    c_castle_base = Gosu::Color.argb(0xff_adb5bd)
+
+    sand_y = world.height - 60
 
     props.each_with_index do |p, idx|
       if p.kind == :leaf
@@ -122,20 +163,24 @@ class AsciiRenderer
           "   /|\\   "
         ]
         color = idx.even? ? c_leaf_bright : c_leaf_deep
-        sprite(stalk, p.x, p.y - 34, color, 2)
+        grid_sprite(stalk, p.x, sand_y + 4, color, 2)
       else
-        cave_art = [
-          ' [][][] /""\\ [][][] ',
-          '  |::| /____\\ |::|  ',
+        # Every line is strictly 20 characters wide and symmetric
+        castle_top = [
+          ' [][][] /""\ [][][] ',
+          '  |::| /____\ |::|  ',
           '  |[]|_|::::|_|[]|  ',
           '  |::::::__::::::|  ',
-          '  |:::::/  \\:::::|  ',
-          '  |:#:::|__|::#::|  ',
-          ' #%*###&*##&*&#*&## ',
-          '##%%*####*%%%###*%*#'
+          '  |:::::/  \:::::|  ',
+          '  |:#:::|  |:::#:|  '
         ]
-        cave_cy = p.y - (cave_art.length * @cell_h) / 2.0
-        sprite(cave_art, p.x, cave_cy, c_cave, 2)
+        castle_foundation = [
+          ' #%*###&*##*&###*%# ',
+          '##%%*####**####*%%##'
+        ]
+        # Draw stone towers + rocky base anchored right onto the sand line
+        grid_sprite(castle_top,        p.x, sand_y - (2 * @cell_h) + 6, c_castle,      2)
+        grid_sprite(castle_foundation, p.x, sand_y + 6,                 c_castle_base, 2)
       end
     end
   end
