@@ -7,17 +7,20 @@ class AsciiRenderer
 
   def initialize(font_size = Settings::FONT_SIZE)
     @font   = Gosu::Font.new(font_size, name: Gosu.default_font_name)
-    @cell_w = @font.text_width("M").to_f
+    @cell_w = [@font.text_width("M").to_f, 9.0].max
     @cell_h = font_size.to_f
   end
 
-  def render_scene(world:, fish:, learner:, mouse_x:, mouse_y:, cursor_speed:, now_sec:)
-    draw_hud(fish, learner)
-    draw_tank_frame(now_sec)
+  def render_tank(world:, fish:, learner:, mouse_x:, mouse_y:, cursor_speed:, now_sec:, show_habit:)
+    cols = ((world.width - 32) / @cell_w).to_i
+
+    draw_top_banner(world, fish, learner, cols)
+    draw_tank_frame(world, now_sec, cols)
     draw_props(world.props, now_sec)
+    draw_habit_marker(learner) if show_habit
+    draw_ripples(world.ripples)
     draw_foods(world.foods)
     draw_bubbles(world.bubbles)
-    draw_habit_marker(learner)
     draw_fish(fish, mouse_x, mouse_y, cursor_speed)
     draw_cursor(mouse_x, mouse_y, cursor_speed)
   end
@@ -40,97 +43,128 @@ class AsciiRenderer
     end
   end
 
-  def progress_bar(value, slots = 10)
-    v = value.clamp(0.0, 1.0)
-    filled = (v * slots).round
-    empty  = slots - filled
-    "[#{'#' * filled}#{'-' * empty}] #{(v * 100).round.to_s.rjust(3)}%"
-  end
-
-  def draw_hud(fish, learner)
-    c_green = Gosu::Color.argb(0xff_66ff99)
-    c_white = Gosu::Color.argb(0xff_dceefb)
-    c_amber = Gosu::Color.argb(0xff_ffd166)
-
-    border = "+" + ("-" * 86) + "+"
-    line1  = sprintf(
-      "| HUNGER: %-18s  ENERGY: %-18s  BOND: %-20s |",
-      progress_bar(fish.hunger), progress_bar(fish.energy), progress_bar(learner.friendship)
-    )
-    line2  = sprintf(
-      "| ACTION: %-16s  STATE: %-51s |",
-      fish.last_action.to_s.upcase, fish.state.to_s[0, 51]
-    )
-    line3  = "| CONTROLS: [1/Click] Drop Food  [2] Add Sea Leaf  [3] Add Cave  [C] Clear  [R] Reset  |"
-
-    text(border, 16, 10, c_green, 5)
-    text(line1,  16, 28, c_white, 5)
-    text(line2,  16, 46, c_amber, 5)
-    text(line3,  16, 64, c_white, 5)
-    text(border, 16, 82, c_green, 5)
-  end
-
-  def draw_tank_frame(now_sec)
-    c_water = Gosu::Color.argb(0xff_38a3a5)
+  def draw_top_banner(world, fish, learner, cols)
     c_frame = Gosu::Color.argb(0xff_57cc99)
-    c_sand  = Gosu::Color.argb(0xff_d4a373)
+    c_text  = Gosu::Color.argb(0xff_dceefb)
 
+    inner_w = [cols - 2, 40].max
+    top_bar = "+" + ("=" * inner_w) + "+"
+    status  = sprintf(
+      " AQUARIUM VIEW (%dx%d) | Temperament: %-7s | Mood: %-38s ",
+      world.width, world.height, learner.temperament.to_s.upcase, fish.status_note
+    )
+    padded = "|" + status.ljust(inner_w)[0, inner_w] + "|"
+
+    text(top_bar, 16, 10, c_frame, 5)
+    text(padded,  16, 28, c_text,  5)
+  end
+
+  def draw_tank_frame(world, now_sec, cols)
+    c_water   = Gosu::Color.argb(0xff_38a3a5)
+    c_shimmer = Gosu::Color.argb(0x66_80ffdb)
+    c_frame   = Gosu::Color.argb(0xff_57cc99)
+    c_sand    = Gosu::Color.argb(0xff_d4a373)
+    c_pebble  = Gosu::Color.argb(0xff_b08968)
+
+    inner_w = [cols - 2, 40].max
+    right_x = 16 + (inner_w + 1) * @cell_w
+
+    # Animated water surface
     phase     = (now_sec * 3).to_i % 2
     wave_unit = phase.zero? ? "~^~_" : "_~^~"
-    surface   = "|" + (wave_unit * 21)[0, 86] + "|"
-    text(surface, 16, 118, c_water, 1)
+    surface   = "|" + (wave_unit * ((inner_w / 4) + 2))[0, inner_w] + "|"
+    shimmer   = "|" + (("  .  `   .   '  ") * ((inner_w / 16) + 2))[0, inner_w] + "|"
+    text(surface, 16, 52, c_water,   1)
+    text(shimmer, 16, 68, c_shimmer, 1)
 
-    (136..514).step(18) do |y|
-      text("|", 16, y, c_frame, 1)
-      text("|", 16 + 87 * @cell_w, y, c_frame, 1)
+    # Glass walls with subtle depth ticks
+    top_y = 68
+    bot_y = world.height - 64
+    (top_y..bot_y).step(@cell_h.to_i) do |y|
+      tick = ((y - top_y) / @cell_h.to_i) % 5 == 0 ? "+" : "|"
+      text(tick, 16,      y, c_frame, 1)
+      text(tick, right_x, y, c_frame, 1)
     end
 
-    sand_top = "|" + ("._~.,.~_." * 10)[0, 86] + "|"
-    pebbles  = "|" + ("o.O.o..o.O.o..o." * 6)[0, 86] + "|"
-    bottom   = "+" + ("=" * 86) + "+"
+    # Multi-layered substrate bed
+    sand_top = "|" + ("._~.,.~_." * ((inner_w / 9) + 2))[0, inner_w] + "|"
+    pebbles  = "|" + ("o.O.o..o.O.o..*" * ((inner_w / 15) + 2))[0, inner_w] + "|"
+    bottom   = "+" + ("=" * inner_w) + "+"
 
-    text(sand_top, 16, 518, c_sand, 2)
-    text(pebbles,  16, 536, c_sand, 2)
-    text(bottom,   16, 554, c_frame, 2)
+    text(sand_top, 16, bot_y + 4,  c_sand,   2)
+    text(pebbles,  16, bot_y + 20, c_pebble, 2)
+    text(bottom,   16, bot_y + 36, c_frame,  2)
   end
 
   def draw_props(props, now_sec)
-    c_leaf = Gosu::Color.argb(0xff_52b788)
-    c_cave = Gosu::Color.argb(0xff_adb5bd)
+    c_leaf_bright = Gosu::Color.argb(0xff_52b788)
+    c_leaf_deep   = Gosu::Color.argb(0xff_40916c)
+    c_cave        = Gosu::Color.argb(0xff_adb5bd)
 
     props.each_with_index do |p, idx|
       if p.kind == :leaf
-        sway  = ((now_sec * 2.0 + idx).to_i % 2).zero?
+        sway = ((now_sec * 1.8 + idx).to_i % 2).zero?
         stalk = sway ? [
-          "  ( )  ",
-          "   ) ( ",
-          "  ( )  ",
-          "   |   ",
-          "  /|\\  "
+          "   ( )   ",
+          "  (   )  ",
+          "   ) (   ",
+          "  (   )  ",
+          "   ) (   ",
+          "    |    ",
+          "   /|\\   "
         ] : [
-          "   ) ( ",
-          "  ( )  ",
-          "   ) ( ",
-          "   |   ",
-          "  /|\\  "
+          "   ) (   ",
+          "  (   )  ",
+          "   ( )   ",
+          "  (   )  ",
+          "   ( )   ",
+          "    |    ",
+          "   /|\\   "
         ]
-        sprite(stalk, p.x, p.y - 12, c_leaf, 2)
+        color = idx.even? ? c_leaf_bright : c_leaf_deep
+        sprite(stalk, p.x, p.y - 34, color, 2)
       else
         cave_art = [
-          "  .-----.  ",
-          " / ~~~~~ \\ ",
-          "|  /   \\  |",
-          "| |DARK | |",
-          "|_|_____|_|"
+          "    .---------.    ",
+          "   / ~~~~~~~~~ \\   ",
+          "  /  .-------.  \\  ",
+          " |  /  SHELTER\\  | ",
+          " | |   (dark)  | | ",
+          " |_|___________|_| "
         ]
-        sprite(cave_art, p.x, p.y - 10, c_cave, 2)
+        sprite(cave_art, p.x, p.y - 24, c_cave, 2)
       end
+    end
+  end
+
+  def draw_habit_marker(learner)
+    c_mem = Gosu::Color.argb(0x77_ffd166)
+    marker = [
+      " .---. ",
+      " | F | ",
+      " '---' "
+    ]
+    sprite(marker, learner.preferred_food_x, learner.preferred_food_y, c_mem, 1)
+  end
+
+  def draw_ripples(ripples)
+    c_rip = Gosu::Color.argb(0xbb_80ffdb)
+    ripples.each do |r|
+      art =
+        if r.age < 0.45
+          [" ( * ) "]
+        elsif r.age < 0.95
+          ["  .-.  ", " (   ) ", "  '-'  "]
+        else
+          [" .---. ", "(     )", " '---' "]
+        end
+      sprite(art, r.x, r.y, c_rip, 2)
     end
   end
 
   def draw_foods(foods)
     c_food = Gosu::Color.argb(0xff_ff9f1c)
-    foods.each { |f| sprite(["(*)"], f.x, f.y, c_food, 3) }
+    foods.each { |f| sprite(["(@)"], f.x, f.y, c_food, 3) }
   end
 
   def draw_bubbles(bubbles)
@@ -138,35 +172,45 @@ class AsciiRenderer
     bubbles.each { |b| sprite([b.glyph], b.x, b.y, c_bub, 2) }
   end
 
-  def draw_habit_marker(learner)
-    c_mem = Gosu::Color.argb(0x55_ffd166)
-    sprite([".-.", "|f|", "'-'"], learner.preferred_food_x, learner.preferred_food_y, c_mem, 1)
-  end
-
   def draw_fish(fish, mouse_x, mouse_y, cursor_speed)
     color =
-      if fish.learner.friendship > 0.65
-        Gosu::Color.argb(0xff_ff80df)
-      elsif fish.hunger > 0.7
-        Gosu::Color.argb(0xff_ffaa33)
+      if fish.learner.friendship > 0.68
+        Gosu::Color.argb(0xff_ff80df) # Bonded rose/magenta
+      elsif fish.energy < 0.30
+        Gosu::Color.argb(0xff_90a4ae) # Drowsy slate
+      elsif fish.hunger > 0.70
+        Gosu::Color.argb(0xff_ffaa33) # Hungry amber
       else
-        Gosu::Color.argb(0xff_55ffff)
+        Gosu::Color.argb(0xff_55ffff) # Healthy cyan
       end
 
-    eye = fish.energy < 0.28 ? "-" : "o"
-    body =
-      if fish.facing == :right
-        fish.anim_frame.zero? ? "><(((($#{eye}>" : ">}(((($#{eye}>"
-      else
-        fish.anim_frame.zero? ? "<#{eye}$))))><" : "<#{eye}$))))}<"
-      end
-
+    eye = fish.energy < 0.28 ? "-" : (fish.hunger > 0.75 ? "O" : "o")
     mood = fish.mood_glyph(mouse_x, mouse_y, cursor_speed)
-    sprite(["   #{mood}   ", body], fish.x, fish.y, color, 4)
+
+    art =
+      if fish.facing == :right
+        tail = fish.anim_frame.zero? ? "|\\" : "/\\"
+        [
+          "     #{mood.ljust(3)}    ",
+          "    _.-=-._  ",
+          " #{tail}<(((($#{eye}> ",
+          "    '-=-'    "
+        ]
+      else
+        tail = fish.anim_frame.zero? ? "/|" : "/\\"
+        [
+          "    #{mood.ljust(3)}     ",
+          "  _.-=-._    ",
+          " <#{eye}$))))>#{tail} ",
+          "    '-=-'    "
+        ]
+      end
+
+    sprite(art, fish.x, fish.y, color, 4)
   end
 
   def draw_cursor(mouse_x, mouse_y, cursor_speed)
-    calm  = cursor_speed < 130.0
+    calm  = cursor_speed < 135.0
     color = calm ? Gosu::Color.argb(0xff_80ffdb) : Gosu::Color.argb(0xff_ff4d6d)
     glyph = calm ? [
       " .+. ",
