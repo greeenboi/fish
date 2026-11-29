@@ -31,6 +31,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Linux dependencies (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl3-dev || true
+
+      - name: Install macOS dependencies (Homebrew)
+        if: runner.os == 'macOS'
+        run: |
+          brew update
+          brew install sdl3
+
+      - name: Install Windows dependencies (MSYS2 / MINGW)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          ridk exec pacman -S --noconfirm --needed mingw-w64-x86_64-SDL3 || true
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'

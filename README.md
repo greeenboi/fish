@@ -1,6 +1,9 @@
-# ><(((($o> ASCII Fish Tank Sandbox (Ruby + Gosu)
+# ><(((($o> ASCII Fish
 
-A dual-window, pure-ASCII artificial life & reinforcement learning sandbox built in **Ruby** and **Gosu**.
+[![Latest Tag](https://img.shields.io/github/v/tag/greeenboi/fish?sort=semver)](https://github.com/greeenboi/fish/tags)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/greeenboi/fish/<main.yml>)](https://github.com/greeenboi/fish/actions)
+
+A pure-ASCII artificial life & reinforcement learning sandbox built in **Ruby** and **Gosu**.
 
 Watch a single virtual fish live, swim, forage, rest in kelp or caves, and **learn your personal interaction habits** over time using tabular Q-learning, spatial exponential moving averages, and coupled biological drives (Hunger, Energy, and Bond).
 
@@ -19,12 +22,12 @@ Watch a single virtual fish live, swim, forage, rest in kelp or caves, and **lea
 
 ## Requirements & Installation
 
-1. **Ruby 3.0+**
-2. **Gosu Gem** (and SDL2 system dependencies if on Linux/macOS):
+1. **Ruby 4.0+**
+2. **Gosu Gem** (and SDL3 system dependencies if on Linux/macOS):
 
 ```bash
 # macOS (Homebrew)
-brew install sdl2
+brew install sdl3
 gem install gosu
 
 # Ubuntu / Debian
@@ -45,7 +48,6 @@ From inside the `ascii_fish_tank/` folder:
 ruby main.rb
 ```
 
-`main.rb` automatically boots **Window 1 (Tank)** and spawns **Window 2 (Controls & Telemetry)** alongside it. Closing either window or pressing `ESC` saves `fish_memory.json` and shuts down both windows cleanly.
 
 ---
 
