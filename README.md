@@ -85,3 +85,19 @@ ascii_fish_tank/
 │   └── control_window.rb    # Window 2: Telemetry dashboard & ASCII buttons
 └── fish_memory.json         # Created automatically on exit
 ```
+
+--
+
+## Commands
+
+#### Build Command
+
+```sh
+bundle install
+ruby script/stage_gosu_extension.rb
+mkdir -p dist
+
+ocran --gemfile Gemfile --gem-full \
+  --output dist/fish --chdir-exe-dir \
+  main.rb Gemfile Gemfile.lock README.md how-it-works.md config lib
+```

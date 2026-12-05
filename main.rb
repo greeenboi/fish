@@ -1,7 +1,12 @@
 # main.rb
 require "rbconfig"
 
-if ARGV.include?("--controls")
+if defined?(Ocran)
+  # Load both windows so OCRAN can detect their dependencies without opening
+  # the GUI or spawning the companion process during its dependency scan.
+  require_relative "lib/tank_window"
+  require_relative "lib/control_window"
+elsif ARGV.include?("--controls")
   require_relative "lib/control_window"
   ControlWindow.new.show
 else
