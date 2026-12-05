@@ -35,28 +35,63 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libsdl3-dev || true
+          sudo apt-get install -y \
+            build-essential cmake git pkg-config \
+            libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxfixes-dev libxss-dev \
+            libwayland-dev libxkbcommon-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libudev-dev
+
+          git clone --depth 1 --branch release-3.2.8 \
+            https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+          cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSDL_SHARED=ON \
+            -DSDL_STATIC=OFF
+          cmake --build "$RUNNER_TEMP/SDL/build" --parallel
+          sudo cmake --install "$RUNNER_TEMP/SDL/build"
+          sudo ldconfig
 
       - name: Install macOS dependencies (Homebrew)
         if: runner.os == 'macOS'
         run: |
-          brew update
           brew install sdl3
-
-      - name: Install Windows dependencies (MSYS2 / MINGW)
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: |
-          ridk exec pacman -S --noconfirm --needed mingw-w64-x86_64-SDL3 || true
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
-          bundler-cache: true
+          bundler-cache: false
 
-      - run: gem install ocran
+      - name: Install Windows SDL3 (MSYS2 / UCRT64)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: ridk exec pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-SDL3
 
-      - run: ocran main.rb --output fish
+      - name: Add Windows SDL3 DLL directory to PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ucrtBin = (ridk exec bash -lc 'cygpath -w /ucrt64/bin').Trim()
+          if (-not (Test-Path (Join-Path $ucrtBin 'SDL3.dll'))) {
+            throw "SDL3.dll was not found in $ucrtBin"
+          }
+          $ucrtBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install bundle and OCRAN
+        run: |
+          bundle install
+          gem install ocran
+
+      - name: Stage Gosu native extension for OCRAN
+        run: ruby script/stage_gosu_extension.rb
+
+      - name: Package complete application
+        run: >
+          ocran --gemfile Gemfile --gem-full
+          --output fish --chdir-exe-dir
+          main.rb Gemfile Gemfile.lock README.md how-it-works.md config lib
 
       - name: Normalize binary filename
         shell: bash
